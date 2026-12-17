@@ -1,0 +1,9 @@
+{
+  "id": "archival-reader",
+  "name": "Archival Reader",
+  "version": "1.0.0",
+  "minAppVersion": "1.4.0",
+  "description": "Эстетичная читалка в стиле ReadEra с выносом цитат в граф, шаблоны и Canvas.",
+  "author": "Daniil",
+  "isDesktopOnly": false
+}
