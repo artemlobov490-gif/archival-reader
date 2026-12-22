@@ -94,3 +94,19 @@
 }
 
 .ar-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+.archival-mobile-fab {
+  display: none;
+  position: fixed;
+  left: 50%;
+  bottom: 76px;
+  transform: translateX(-50%);
+  z-index: 9999;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid #d5cab8;
+  background: #f6f1e7;
+  color: #1f1d1a;
+  font-size: 14px;
+  font-weight: 600;
+}

@@ -564,3 +564,46 @@ class ArchivalReaderSettingTab extends PluginSettingTab {
 }
 
 module.exports = ArchivalReaderPlugin;
+
+;(function setupMobileSelectionButton() {
+  let btn = null;
+  let timer = null;
+  const hideBtn = () => {
+    if (btn) btn.style.display = 'none';
+  };
+  const ensureBtn = () => {
+    if (btn) return btn;
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'archival-mobile-fab';
+    btn.textContent = 'В граф / Маркер';
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const x = Math.round(window.innerWidth / 2);
+      const y = Math.round(window.innerHeight * 0.55);
+      const sel = window.getSelection();
+      const node = sel && sel.anchorNode ? sel.anchorNode : null;
+      const target = (node && node.nodeType === 1 ? node : node && node.parentElement) || document.body;
+      hideBtn();
+      target.dispatchEvent(new MouseEvent('contextmenu', {
+        bubbles: true,
+        cancelable: true,
+        clientX: x,
+        clientY: y
+      }));
+    });
+    document.body.appendChild(btn);
+    return btn;
+  };
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if (!document.body.classList.contains('is-mobile')) return hideBtn();
+      const sel = window.getSelection();
+      const text = sel ? sel.toString().trim() : '';
+      if (text.length < 3) return hideBtn();
+      ensureBtn().style.display = 'block';
+    }, 350);
+  });
+})();
