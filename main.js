@@ -206,6 +206,7 @@ class ArchivalReaderPlugin extends Plugin {
 
 
   restorePageHighlights() {
+    if (window.__arScrollBusy && window.__arScrollBusy()) return;
     const file = this.app.workspace.getActiveFile();
     if (!file || !this.settings.highlights?.[file.path]) return;
     const list = this.settings.highlights[file.path];
@@ -617,4 +618,13 @@ module.exports = ArchivalReaderPlugin;
   };
   document.addEventListener('selectionchange', syncBar);
   document.addEventListener('touchend', () => setTimeout(syncBar, 80), { passive: true });
+})();
+
+;(function guardMobilePdfScroll() {
+  let busyUntil = 0;
+  const markBusy = () => { busyUntil = Date.now() + 450; };
+  document.addEventListener('touchmove', markBusy, { passive: true, capture: true });
+  document.addEventListener('scroll', markBusy, { passive: true, capture: true });
+  const proto = Object.getOwnPropertyNames(window);
+  window.__arScrollBusy = () => Date.now() < busyUntil;
 })();

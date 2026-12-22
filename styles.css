@@ -129,3 +129,26 @@
 body:not(.is-mobile) .archival-mobile-fab {
   display: none !important;
 }
+
+body.is-mobile .archival-mobile-fab {
+  top: auto !important;
+  bottom: calc(env(safe-area-inset-bottom, 16px) + 96px) !important;
+  z-index: 9999 !important;
+}
+body.is-mobile .pdf-container,
+body.is-mobile .pdf-viewer-container,
+body.is-mobile .pdf-viewer {
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scroll-snap-type: none !important;
+  scroll-behavior: auto !important;
+  touch-action: pan-y !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+body.is-mobile .pdf-viewer .page {
+  max-width: 100% !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  position: relative !important;
+  scroll-snap-align: none !important;
+}
