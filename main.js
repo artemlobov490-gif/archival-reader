@@ -208,8 +208,14 @@ class ArchivalReaderPlugin extends Plugin {
   restorePageHighlights() {
     if (window.__arScrollBusy && window.__arScrollBusy()) return;
     const file = this.app.workspace.getActiveFile();
-    if (!file || !this.settings.highlights?.[file.path]) return;
-    const list = this.settings.highlights[file.path];
+    const map = this.settings.highlights || {};
+    if (!file) return;
+    const fLow = file.path.toLowerCase();
+    const nLow = file.name.toLowerCase();
+    const hit = Object.keys(map).find(k => k.toLowerCase() === fLow)
+      || Object.keys(map).find(k => k.toLowerCase().endsWith('/' + nLow));
+    if (!hit || !map[hit]) return;
+    const list = map[hit];
     document.querySelectorAll('.page, .ar-content').forEach(pageEl => {
       const pNum = pageEl.dataset?.pageNumber || '1';
       list.filter(h => h.page === pNum && h.rects).forEach(h => this.renderHighlightItem(pageEl, h));
