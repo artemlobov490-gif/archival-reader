@@ -628,3 +628,88 @@ module.exports = ArchivalReaderPlugin;
   const proto = Object.getOwnPropertyNames(window);
   window.__arScrollBusy = () => Date.now() < busyUntil;
 })();
+
+;(function setupSharedHighlightsSync() {
+  const SYNC_PATH = 'Цитаты и идеи/archival-highlights.md';
+  const norm = (s) => String(s || '').toLowerCase();
+  const itemKey = (h) => h.id || (String(h.page || '') + '|' + String(h.text || '').slice(0, 40));
+
+  const mergeMaps = (base, incoming) => {
+    const out = Object.assign({}, base || {});
+    Object.keys(incoming || {}).forEach((bookPath) => {
+      const targetKey = Object.keys(out).find((k) => norm(k) === norm(bookPath)) || bookPath;
+      const seen = new Set((out[targetKey] || []).map(itemKey));
+      const merged = (out[targetKey] || []).slice();
+      (incoming[bookPath] || []).forEach((h) => {
+        const k = itemKey(h);
+        if (!seen.has(k)) {
+          seen.add(k);
+          merged.push(h);
+        }
+      });
+      out[targetKey] = merged;
+    });
+    return out;
+  };
+  window.__arSyncHelpers = { SYNC_PATH, norm, mergeMaps };
+})();
+
+;(function bindSharedHighlightsIO() {
+  const getPlugin = () => window.app?.plugins?.plugins?.['archival-reader'];
+  let writing = false;
+
+  const parseNote = (raw) => {
+    const s = String(raw || '');
+    const start = s.indexOf('```json');
+    if (start === -1) return null;
+    const bodyStart = s.indexOf('\n', start);
+    const end = s.indexOf('```', bodyStart + 1);
+    if (bodyStart === -1 || end === -1) return null;
+    try { return JSON.parse(s.slice(bodyStart + 1, end).trim()); } catch (e) { return null; }
+  };
+
+  const pullFromVault = async () => {
+    const pl = getPlugin();
+    const hp = window.__arSyncHelpers;
+    if (!pl || !hp || writing) return;
+    const file = window.app.vault.getAbstractFileByPath(hp.SYNC_PATH);
+    if (!file) return;
+    const parsed = parseNote(await window.app.vault.read(file));
+    if (!parsed) return;
+    pl.settings = pl.settings || {};
+    pl.settings.highlights = hp.mergeMaps(pl.settings.highlights, parsed);
+    if (pl.restorePageHighlights) pl.restorePageHighlights();
+  };
+
+  const pushToVault = async () => {
+    const pl = getPlugin();
+    const hp = window.__arSyncHelpers;
+    if (!pl || !hp || writing) return;
+    writing = true;
+    try {
+      const payload = JSON.stringify(pl.settings?.highlights || {}, null, 2);
+      const body = '# Хайлайты Archival Reader\n\n```json\n' + payload + '\n```\n';
+      const existing = window.app.vault.getAbstractFileByPath(hp.SYNC_PATH);
+      if (existing) await window.app.vault.modify(existing, body);
+      else await window.app.vault.create(hp.SYNC_PATH, body);
+    } finally {
+      setTimeout(() => { writing = false; }, 400);
+    }
+  };
+
+  const timer = setInterval(() => {
+    const pl = getPlugin();
+    if (!pl || pl.__arVaultSynced) return;
+    pl.__arVaultSynced = true;
+    const origSave = pl.saveData.bind(pl);
+    pl.saveData = async (data) => {
+      await origSave(data);
+      await pushToVault();
+    };
+    window.app.vault.on('modify', (f) => {
+      if (f && f.path === window.__arSyncHelpers.SYNC_PATH) pullFromVault();
+    });
+    pullFromVault().then(() => pushToVault());
+    clearInterval(timer);
+  }, 500);
+})();
