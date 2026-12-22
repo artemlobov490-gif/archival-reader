@@ -518,9 +518,9 @@ class ArchivalReaderView extends ItemView {
 
     tocBtn.onclick = () => tocEl.toggleClass('ar-hidden', !tocEl.hasClass('ar-hidden'));
     fsBtn.onclick = () => this.plugin.toggleFullscreen(true);
-    fontDown.onclick = async () => { this.plugin.settings.fontSize = Math.max(14, this.plugin.settings.fontSize - 1); wrap.style.setProperty('--ar-font-size', `${this.plugin.settings.fontSize}px`); await this.plugin.saveSettings(); };
-    fontUp.onclick = async () => { this.plugin.settings.fontSize = Math.min(28, this.plugin.settings.fontSize + 1); wrap.style.setProperty('--ar-font-size', `${this.plugin.settings.fontSize}px`); await this.plugin.saveSettings(); };
-    themeBtn.onclick = async () => { const o = ['archival', 'light', 'dark']; const n = o[(o.indexOf(this.plugin.settings.theme) + 1) % o.length]; wrap.removeClass(`ar-theme-${this.plugin.settings.theme}`); this.plugin.settings.theme = n; wrap.addClass(`ar-theme-${n}`); await this.plugin.saveSettings(); };
+    fontDown.onclick = async () => { this.plugin.settings.fontSize = Math.max(14, this.plugin.settings.fontSize - 1); wrap.style.setProperty('--ar-font-size', `${this.plugin.settings.fontSize}px`); this.plugin.saveSettings(); };
+    fontUp.onclick = async () => { this.plugin.settings.fontSize = Math.min(28, this.plugin.settings.fontSize + 1); wrap.style.setProperty('--ar-font-size', `${this.plugin.settings.fontSize}px`); this.plugin.saveSettings(); };
+    themeBtn.onclick = async () => { const o = ['archival', 'light', 'dark']; const n = o[(o.indexOf(this.plugin.settings.theme) + 1) % o.length]; wrap.removeClass(`ar-theme-${this.plugin.settings.theme}`); this.plugin.settings.theme = n; wrap.addClass(`ar-theme-${n}`); this.plugin.saveSettings(); };
 
     const buf = await this.app.vault.readBinary(this.file);
     if (this.file.extension.toLowerCase() === 'fb2') {
@@ -541,11 +541,16 @@ class ArchivalReaderView extends ItemView {
     this.plugin.applySavedHighlights(contentArea, this.file.path);
     const savedPos = this.plugin.settings.positions[this.file.path] || 0;
     setTimeout(() => { scrollArea.scrollTop = savedPos; }, 60);
-    scrollArea.onscroll = async () => {
+    let arSaveTimer = null;
+    scrollArea.onscroll = () => {
       const max = scrollArea.scrollHeight - scrollArea.clientHeight;
       progress.style.width = `${max > 0 ? Math.min(100, (scrollArea.scrollTop / max) * 100) : 0}%`;
-      this.plugin.settings.positions[this.file.path] = scrollArea.scrollTop;
-      await this.plugin.saveSettings();
+      clearTimeout(arSaveTimer);
+      arSaveTimer = setTimeout(() => {
+        this.plugin.settings.positions[this.file.path] = scrollArea.scrollTop;
+        if (this.plugin.saveSettings) this.plugin.saveSettings();
+      }, 300);
+
     };
   }
 }
@@ -556,54 +561,60 @@ class ArchivalReaderSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.createEl('h2', { text: 'Настройки Archival Reader' });
-    new Setting(containerEl).setName('Папка библиотеки').addText(t => t.setValue(this.plugin.settings.libraryFolder).onChange(async v => { this.plugin.settings.libraryFolder = v.trim(); await this.plugin.saveSettings(); }));
-    new Setting(containerEl).setName('Главная заметка-полка').addText(t => t.setValue(this.plugin.settings.hubNoteName).onChange(async v => { this.plugin.settings.hubNoteName = v.trim(); await this.plugin.saveSettings(); }));
-    new Setting(containerEl).setName('Папка для цитат и идей').addText(t => t.setValue(this.plugin.settings.notesFolder).onChange(async v => { this.plugin.settings.notesFolder = v.trim(); await this.plugin.saveSettings(); }));
-    new Setting(containerEl).setName('Папка с шаблонами').addText(t => t.setValue(this.plugin.settings.templatesFolder).onChange(async v => { this.plugin.settings.templatesFolder = v.trim(); await this.plugin.saveSettings(); }));
+    new Setting(containerEl).setName('Папка библиотеки').addText(t => t.setValue(this.plugin.settings.libraryFolder).onChange(async v => { this.plugin.settings.libraryFolder = v.trim(); this.plugin.saveSettings(); }));
+    new Setting(containerEl).setName('Главная заметка-полка').addText(t => t.setValue(this.plugin.settings.hubNoteName).onChange(async v => { this.plugin.settings.hubNoteName = v.trim(); this.plugin.saveSettings(); }));
+    new Setting(containerEl).setName('Папка для цитат и идей').addText(t => t.setValue(this.plugin.settings.notesFolder).onChange(async v => { this.plugin.settings.notesFolder = v.trim(); this.plugin.saveSettings(); }));
+    new Setting(containerEl).setName('Папка с шаблонами').addText(t => t.setValue(this.plugin.settings.templatesFolder).onChange(async v => { this.plugin.settings.templatesFolder = v.trim(); this.plugin.saveSettings(); }));
   }
 }
 
 module.exports = ArchivalReaderPlugin;
 
 ;(function setupMobileSelectionButton() {
-  let btn = null;
-  let timer = null;
-  const hideBtn = () => {
-    if (btn) btn.style.display = 'none';
-  };
-  const ensureBtn = () => {
-    if (btn) return btn;
-    btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'archival-mobile-fab';
-    btn.textContent = 'В граф / Маркер';
-    btn.addEventListener('pointerdown', (e) => {
+  let bar = null;
+  let lastRange = null;
+  const ensureBar = () => {
+    if (bar) return bar;
+    bar = document.createElement('div');
+    bar.className = 'archival-mobile-fab';
+    const act = document.createElement('button');
+    act.type = 'button';
+    act.textContent = 'В граф / Highlightr';
+    act.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const x = Math.round(window.innerWidth / 2);
-      const y = Math.round(window.innerHeight * 0.55);
       const sel = window.getSelection();
-      const node = sel && sel.anchorNode ? sel.anchorNode : null;
-      const target = (node && node.nodeType === 1 ? node : node && node.parentElement) || document.body;
-      hideBtn();
+      if (lastRange && sel && sel.rangeCount === 0) {
+        sel.removeAllRanges();
+        sel.addRange(lastRange);
+      }
+      const node = lastRange ? lastRange.commonAncestorContainer : document.body;
+      const target = node.nodeType === 1 ? node : (node.parentElement || document.body);
       target.dispatchEvent(new MouseEvent('contextmenu', {
         bubbles: true,
         cancelable: true,
-        clientX: x,
-        clientY: y
+        clientX: Math.round(window.innerWidth / 2),
+        clientY: 140
       }));
     });
-    document.body.appendChild(btn);
-    return btn;
+    bar.appendChild(act);
+    document.body.appendChild(bar);
+    return bar;
   };
-  document.addEventListener('selectionchange', () => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      if (!document.body.classList.contains('is-mobile')) return hideBtn();
-      const sel = window.getSelection();
-      const text = sel ? sel.toString().trim() : '';
-      if (text.length < 3) return hideBtn();
-      ensureBtn().style.display = 'block';
-    }, 350);
-  });
+  const syncBar = () => {
+    if (!document.body.classList.contains('is-mobile')) {
+      if (bar) bar.style.display = 'none';
+      return;
+    }
+    const sel = window.getSelection();
+    const text = sel ? sel.toString().trim() : '';
+    if (text.length >= 2 && sel.rangeCount > 0) {
+      lastRange = sel.getRangeAt(0).cloneRange();
+      ensureBar().style.display = 'flex';
+    } else if (bar) {
+      bar.style.display = 'none';
+    }
+  };
+  document.addEventListener('selectionchange', syncBar);
+  document.addEventListener('touchend', () => setTimeout(syncBar, 80), { passive: true });
 })();

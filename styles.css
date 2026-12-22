@@ -55,7 +55,7 @@
 .ar-toc-item { padding: 7px 10px; border-radius: 6px; font-size: 13px; cursor: pointer; opacity: 0.8; }
 .ar-toc-item:hover { background: rgba(128, 115, 95, 0.12); opacity: 1; }
 
-.ar-scroll-area { flex: 1; overflow-y: auto; padding: 48px 24px 100px; scroll-behavior: smooth; }
+.ar-scroll-area { flex: 1; overflow-y: auto; padding: 48px 24px 100px; scroll-behavior: auto; }
 .ar-content { max-width: 680px; margin: 0 auto; font-size: var(--ar-font-size, 19px); line-height: 1.78; text-align: justify; }
 .ar-content p { margin-bottom: 1.15em; text-indent: 1.6em; }
 .ar-content h1, .ar-content h2, .ar-content h3 { text-align: center; margin: 2em 0 1em; font-weight: 600; letter-spacing: 0.02em; }
@@ -109,4 +109,23 @@
   color: #1f1d1a;
   font-size: 14px;
   font-weight: 600;
+}
+
+.archival-mobile-fab {
+  top: calc(env(safe-area-inset-top, 12px) + 52px);
+  bottom: auto;
+  padding: 4px;
+  gap: 6px;
+}
+.archival-mobile-fab button {
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 4px 10px;
+}
+
+body:not(.is-mobile) .archival-mobile-fab {
+  display: none !important;
 }
